@@ -147,7 +147,8 @@
     body += '<h3>Contact</h3>' + dl([['Phone', f.phone], ['Email', f.email], ['Address', [f.address, f.city, f.state, f.zip].filter(Boolean).join(', ')], ['Emergency contact', [f.ec_name, f.ec_phone].filter(Boolean).join(', ')]]);
     body += '<h3>Patient</h3>' + dl([['Date of birth', f.dob ? fmtDate(f.dob) + (f.age ? ' (age ' + f.age + ')' : '') : ''], ['Height / weight', [f.height, f.weight].filter(Boolean).join(' / ')], ['Referred by', f.referral], ['Heard about us', f.heard]]);
     if (r.consent !== 'pending') body += '<h3>Health history</h3>' + dl([['Medications', f.medications], ['Allergies', f.allergies], ['Under medical care', f.care ? f.care + (f.care === 'Yes' && f.care_detail ? ': ' + f.care_detail : '') : '']].concat(screenRows(r)));
-    if (r.pdf) body += '<h3>Consent</h3>' + dl([['Signed by', f.sig_name], ['Signed on', fmtDate(f.sig_date)], ['E-signature agreement', f.esign === 'true' || f.esign === true ? 'Accepted' : '']]);
+    if (r.pdf) body += '<h3>Consent</h3>' + dl([['Signed by', f.sig_name], ['Signed on', fmtDate(f.sig_date)], ['E-signature agreement', f.esign === 'true' || f.esign === true ? 'Accepted' : '']]) +
+      (r.signature ? '<img class="a-sig" src="/api/admin/file?kind=signature&id=' + encodeURIComponent(r.id) + '" alt="Signature of ' + esc(f.sig_name || r.patient.name) + '">' : '');
     body += '<p class="a-note">Practice Fusion: download or email the PDF, then upload it to the patient’s chart.</p>';
     body += '<h3>History</h3><ul class="a-history">' + (r.history || []).map(function (h) { return '<li>' + esc(fmtStamp(h.at)) + ' · ' + esc(h.action) + (h.by ? ' by ' + esc(h.by) : '') + '</li>'; }).join('') + '</ul>';
     $('d-body').innerHTML = body;

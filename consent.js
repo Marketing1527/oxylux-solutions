@@ -362,7 +362,7 @@
     signedPdf().then(function (pdf) {
       return fetch('/api/book', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: bookingId, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, backup: backupHtml(), website: form.website.value })
+        body: JSON.stringify({ bookingId: bookingId, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, backup: backupHtml(), signature: signatureImage(), website: form.website.value })
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
     }).then(function (res) {
       finish();

@@ -76,3 +76,5 @@
 
 .a-head-actions select { width: auto; min-width: 200px; }
 .a-note { margin: 18px 0 0; font-size: .9rem; color: var(--ink-soft); max-width: none; }
+
+.a-sig { display: block; max-width: 320px; width: 100%; height: auto; margin: 8px 0 4px; border: 1px solid var(--line, #ddd0bb); border-radius: 8px; background: #fff; }

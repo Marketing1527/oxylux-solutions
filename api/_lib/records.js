@@ -74,7 +74,15 @@ async function saveBackup(pdfPath, html) {
   try { await storage().write(path, s, 'text/html'); return path; } catch (e) { console.error('Backup copy failed:', e.message); return null; }
 }
 
-export async function createRecord({ slot, service, screening, form, pdfBase64, backupHtml, meta, bookingId }) {
+// Saves the drawn signature as its own PNG next to the PDF.
+async function saveSignature(pdfPath, dataUrl) {
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m || m[1].length > 1_000_000) return null;
+  const path = pdfPath.replace(/\.pdf$/, '-signature.png');
+  try { await storage().write(path, Buffer.from(m[1], 'base64'), 'image/png'); return path; } catch (e) { console.error('Signature copy failed:', e.message); return null; }
+}
+
+export async function createRecord({ slot, service, screening, form, pdfBase64, backupHtml, signaturePng, meta, bookingId }) {
   const s = storage();
   const f = form || {};
   if (!SERVICES[service]) throw httpError(400, 'Please choose a service.');
@@ -90,7 +98,7 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
     const r = found.record, stamp = new Date().toISOString();
     const pdfPath = `consents/${r.slot.date}_${clean(f.name, 80).replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client'}_${service}_${r.id}.pdf`;
     await s.write(pdfPath, pdf, 'application/pdf');
-    r.pdf = pdfPath; r.consent = 'signed'; r.backup = await saveBackup(pdfPath, backupHtml);
+    r.pdf = pdfPath; r.consent = 'signed'; r.backup = await saveBackup(pdfPath, backupHtml); r.signature = await saveSignature(pdfPath, signaturePng);
     r.patient = { ...r.patient, name: clean(f.name, 200), email: clean(f.email, 200), phone: clean(f.phone, 50), dob: clean(f.dob, 20) };
     r.flags = [...(f.contra || []), ...(f.rx || []), ...(f.dx || [])].filter((c) => !NONE.test(c));
     r.screening = (Array.isArray(screening) ? screening : []).slice(0, 6).map((g) => ({ title: clean(g?.title, 300), selected: (g?.selected || []).map((x) => clean(x, 200)) }));
@@ -133,6 +141,7 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
   try {
     await s.write(record.pdf, pdf, 'application/pdf');
     record.backup = await saveBackup(record.pdf, backupHtml);
+    record.signature = await saveSignature(record.pdf, signaturePng);
     await s.write(file, JSON.stringify(record, null, 2), 'application/json');
   } catch (e) {
     if (key) await s.remove(`slots/${key}`).catch(() => {});

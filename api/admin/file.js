@@ -10,6 +10,14 @@ export default async function handler(req, res) {
   try {
     const found = await getRecord(String(query(req).id || ''));
     if (!found) return send(res, 404, { error: 'Consent form not found.' });
+    if (query(req).kind === 'signature') {
+      const png = found.record.signature ? await storage().read(found.record.signature) : null;
+      if (!png) return send(res, 404, { error: 'No signature saved for this form.' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader('Cache-Control', 'private, no-store');
+      return res.end(png);
+    }
     if (query(req).kind === 'backup') {
       const html = found.record.backup ? await storage().read(found.record.backup) : null;
       if (!html) return send(res, 404, { error: 'No backup copy for this form.' });
