@@ -26,7 +26,7 @@ const fmtDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { w
 const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
 
 // One email per patient visit; attachments are [{ filename, content: Buffer }].
-export async function sendConsents({ patient, lines, attachments }) {
+export async function sendConsents({ patient, lines, attachments, to, preview }) {
   const names = [...new Set(lines.map((l) => l.service))].join(' and ');
   const text = [
     `Signed consent form${attachments.length > 1 ? 's' : ''} for ${patient}.`, '',
@@ -36,8 +36,8 @@ export async function sendConsents({ patient, lines, attachments }) {
   ].join('\n');
   await mailer().sendMail({
     from: { name: process.env.MAIL_FROM_NAME || 'OxyLux Solutions website', address: process.env.SMTP_USER },
-    to: recipients(),
-    subject: `Signed consent: ${patient} (${names})`,
+    to: to || recipients(),
+    subject: `${preview ? '[Preview] ' : ''}Signed consent: ${patient} (${names})`,
     text,
     attachments: attachments.map((a) => ({ ...a, contentType: 'application/pdf' })),
   });
@@ -54,14 +54,16 @@ export function pdfName(record) {
 }
 
 // Emails a saved record's PDF and notes it in the record's history. Returns the updated record.
-export async function emailRecord(record, by) {
+// preview: send only to the sender's own address (SMTP_USER) so it can be checked first.
+export async function emailRecord(record, by, preview = false) {
   if (!mailConfigured()) throw httpError(503, 'Email is not set up yet. Run npm run setup-email.');
   const pdf = record.pdf ? await storage().read(record.pdf) : null;
   if (!pdf) throw httpError(404, 'Signed form file not found.');
-  await sendConsents({ patient: record.patient.name, lines: [lineFor(record)], attachments: [{ filename: pdfName(record), content: pdf }] });
+  const to = preview ? [process.env.SMTP_USER] : recipients();
+  await sendConsents({ patient: record.patient.name, lines: [lineFor(record)], attachments: [{ filename: pdfName(record), content: pdf }], to, preview });
   const found = await getRecord(record.id);
   if (!found) return record;
-  found.record.history.push({ at: new Date().toISOString(), action: 'emailed to ' + recipients().join(', '), ...(by ? { by } : {}) });
+  found.record.history.push({ at: new Date().toISOString(), action: (preview ? 'preview emailed to ' : 'emailed to ') + to.join(', '), ...(by ? { by } : {}) });
   await storage().write(found.path, JSON.stringify(found.record, null, 2), 'application/json');
   return found.record;
 }

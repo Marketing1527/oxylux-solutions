@@ -10,10 +10,10 @@ export default async function handler(req, res) {
   const admin = requireAdmin(req, res);
   if (!admin) return;
   try {
-    const { id } = await readJson(req);
+    const { id, preview } = await readJson(req);
     const found = await getRecord(String(id || ''));
     if (!found || !found.record.pdf) throw httpError(404, 'Signed form not found.');
-    const record = await emailRecord(found.record, admin.e);
-    send(res, 200, { ok: true, to: recipients(), record });
+    const record = await emailRecord(found.record, admin.e, preview === true);
+    send(res, 200, { ok: true, to: preview === true ? [process.env.SMTP_USER] : recipients(), record });
   } catch (e) { fail(res, e); }
 }
