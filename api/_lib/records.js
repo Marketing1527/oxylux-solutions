@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { storage, ExistsError } from './storage.js';
 import { slotKey, serviceSlotKey, isBookable, overlapping } from './schedule.js';
 import { httpError } from './http.js';
@@ -82,7 +82,35 @@ async function saveSignature(pdfPath, dataUrl) {
   try { await storage().write(path, Buffer.from(m[1], 'base64'), 'image/png'); return path; } catch (e) { console.error('Signature copy failed:', e.message); return null; }
 }
 
-export async function createRecord({ slot, service, screening, form, pdfBase64, backupHtml, signaturePng, meta, bookingId }) {
+// Re-sign links: the front desk creates a private link so a patient can sign a form again
+// (for example when the first PDF came out blank). The link carries a random key; the form
+// opens with the patient's earlier answers filled in, and they initial and sign again.
+const keyOk = (rec, key) => {
+  const t = rec?.resign?.token;
+  return Boolean(t && typeof key === 'string' && key.length === t.length && timingSafeEqual(Buffer.from(key), Buffer.from(t)));
+};
+export async function startResign(id, by) {
+  const found = await getRecord(String(id));
+  if (!found) throw httpError(404, 'Record not found.');
+  const r = found.record;
+  if (!r.service || !SERVICES[r.service]) throw httpError(400, 'This record has no service to sign for.');
+  if (!r.resign) r.resign = { token: randomBytes(16).toString('hex') };
+  r.resign.at = new Date().toISOString(); r.resign.by = by;
+  r.consent = 'pending';
+  r.history.push({ at: r.resign.at, action: 're-sign link created', by });
+  await storage().write(found.path, JSON.stringify(r, null, 2), 'application/json');
+  return r;
+}
+const NO_PREFILL = /^(i_|sig_|esign$|date$|website$)/;
+export async function resignPrefill(id, key) {
+  const found = await getRecord(String(id || ''));
+  if (!found || found.record.consent !== 'pending' || !keyOk(found.record, key)) throw httpError(404, 'This link is no longer valid. Please call (353) 465-0532.');
+  const r = found.record;
+  const form = Object.fromEntries(Object.entries(r.form || {}).filter(([k]) => !NO_PREFILL.test(k)));
+  return { service: r.service, form, drip: r.form?.drip || '' };
+}
+
+export async function createRecord({ slot, service, screening, form, pdfBase64, backupHtml, signaturePng, meta, bookingId, resignKey }) {
   const s = storage();
   const f = form || {};
   if (!SERVICES[service]) throw httpError(400, 'Please choose a service.');
@@ -94,16 +122,18 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
   // Signing from the private link on a chat booking: attach to that booking.
   if (bookingId) {
     const found = await getRecord(String(bookingId));
-    if (!found || found.record.consent !== 'pending' || found.record.service !== service) throw httpError(400, 'This consent link is no longer valid. Please call (353) 465-0532.');
+    if (!found || found.record.consent !== 'pending' || found.record.service !== service || (found.record.resign && !keyOk(found.record, resignKey))) throw httpError(400, 'This consent link is no longer valid. Please call (353) 465-0532.');
     const r = found.record, stamp = new Date().toISOString();
-    const pdfPath = `consents/${r.slot.date}_${clean(f.name, 80).replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client'}_${service}_${r.id}.pdf`;
+    if (r.pdf && r.resign) r.previousPdfs = [...(r.previousPdfs || []), r.pdf];
+    const pdfPath = `consents/${r.slot?.date || stamp.slice(0, 10)}_${clean(f.name, 80).replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client'}_${service}_${r.id}${r.resign ? '_resigned-' + stamp.slice(0, 10) : ''}.pdf`;
     await s.write(pdfPath, pdf, 'application/pdf');
     r.pdf = pdfPath; r.consent = 'signed'; r.backup = await saveBackup(pdfPath, backupHtml); r.signature = await saveSignature(pdfPath, signaturePng);
     r.patient = { ...r.patient, name: clean(f.name, 200), email: clean(f.email, 200), phone: clean(f.phone, 50), dob: clean(f.dob, 20) };
     r.flags = [...(f.contra || []), ...(f.rx || []), ...(f.dx || [])].filter((c) => !NONE.test(c));
     r.screening = (Array.isArray(screening) ? screening : []).slice(0, 6).map((g) => ({ title: clean(g?.title, 300), selected: (g?.selected || []).map((x) => clean(x, 200)) }));
     r.form = { ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, Array.isArray(v) ? v.map((x) => clean(x, 200)) : clean(v)])), ...(r.form.drip ? { drip: r.form.drip } : {}) };
-    r.history.push({ at: stamp, action: 'consent signed' });
+    r.history.push({ at: stamp, action: r.resign ? 'consent signed again (re-sign link)' : 'consent signed' });
+    delete r.resign;
     await s.write(found.path, JSON.stringify(r, null, 2), 'application/json');
     return r;
   }

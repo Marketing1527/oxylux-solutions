@@ -154,7 +154,7 @@
     $('d-body').innerHTML = body;
 
     var acts = !r.pdf ? '' : '<a class="btn" href="/api/admin/file?id=' + encodeURIComponent(r.id) + '">Download consent PDF</a>' +
-      '<a class="btn btn-ghost" target="_blank" rel="noopener" href="/api/admin/file?inline=1&id=' + encodeURIComponent(r.id) + '">View PDF</a><button class="btn btn-ghost" data-print="1">Print</button>' + (r.backup ? '<a class="btn btn-ghost" target="_blank" rel="noopener" href="/api/admin/file?kind=backup&id=' + encodeURIComponent(r.id) + '">Backup copy</a>' : '') + '<button class="btn btn-ghost" data-preview="1">Send to me first</button><button class="btn btn-ghost" data-email="1">Resend email to front desk</button>';
+      '<a class="btn btn-ghost" target="_blank" rel="noopener" href="/api/admin/file?inline=1&id=' + encodeURIComponent(r.id) + '">View PDF</a><button class="btn btn-ghost" data-print="1">Print</button>' + (r.backup ? '<a class="btn btn-ghost" target="_blank" rel="noopener" href="/api/admin/file?kind=backup&id=' + encodeURIComponent(r.id) + '">Backup copy</a>' : '') + '<button class="btn btn-ghost" data-resign="1">' + (r.resign ? 'Copy re-sign link' : 'Create re-sign link') + '</button><button class="btn btn-ghost" data-preview="1">Send to me first</button><button class="btn btn-ghost" data-email="1">Resend email to front desk</button>';
     if (r.type === 'booking') {
       if (r.status === 'confirmed') acts += '<button class="btn btn-ghost" data-act="complete">Mark completed</button><button class="btn btn-ghost" data-act="noshow">No-show</button><button class="btn btn-danger" data-act="cancel">Cancel appointment</button>';
       else if (r.status === 'cancelled') acts += '<button class="btn btn-ghost" data-act="confirm">Restore appointment</button>';
@@ -170,6 +170,23 @@
         if (res.status !== 200) { b.disabled = false; b.textContent = 'Resend email to front desk'; alert(res.body.error || 'The email could not be sent.'); return; }
         records = records.map(function (x) { return x.id === r.id ? res.body.record : x; });
         render(); openDrawer(r.id);
+      });
+    });
+    if (r.pdf) $('d-actions').querySelector('[data-resign]').addEventListener('click', function () {
+      var b = this;
+      function show(rec) {
+        var link = location.origin + '/consent.html?service=' + rec.service + '&booking=' + rec.id + '&k=' + rec.resign.token;
+        if (navigator.clipboard) navigator.clipboard.writeText(link).catch(function () {});
+        prompt('Re-sign link for ' + rec.patient.name + ' (copied). Text or email it to them. Their answers are filled in; they initial and sign again, and the new PDF is emailed to the front desk.', link);
+      }
+      if (r.resign) return show(r);
+      if (!confirm('Create a private link so ' + r.patient.name + ' can sign this form again? Their earlier answers will be filled in.')) return;
+      b.disabled = true;
+      api('/api/admin/bookings', { method: 'POST', body: JSON.stringify({ id: r.id, action: 'resign' }) }).then(function (res) {
+        b.disabled = false;
+        if (res.status !== 200) { alert(res.body.error || 'The link could not be created.'); return; }
+        records = records.map(function (x) { return x.id === r.id ? res.body.record : x; });
+        render(); openDrawer(r.id); show(res.body.record);
       });
     });
     if (r.pdf) $('d-actions').querySelector('[data-preview]').addEventListener('click', function () {

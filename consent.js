@@ -10,6 +10,7 @@
   if (!SERVICES.some(function (s) { return s.id === wantService; })) wantService = null;
   var drip = wantService === 'iv' ? window.OXY_DRIPS[(/[?&]drip=([a-z]+)/.exec(location.search) || [])[1]] || '' : '';
   var bookingId = (/[?&]booking=([a-f0-9]{12})/.exec(location.search) || [])[1] || null;
+  var resignKey = bookingId ? (/[?&]k=([a-f0-9]{32})/.exec(location.search) || [])[1] || null : null;
   function serviceLabel() { return service.id === 'iv' && drip ? service.name + ' (' + drip + ')' : service.name; }
 
   document.querySelectorAll('.yr').forEach(function (el) { el.textContent = new Date().getFullYear(); });
@@ -294,7 +295,37 @@
   } else if (wantService) {
     service = SERVICES.filter(function (s) { return s.id === wantService; })[0];
     showFormStep();
+    if (resignKey) prefill();
   } else showServiceStep();
+
+  // Re-sign link from the front desk: fill in the patient's earlier answers.
+  // Initials, signature and dates are left for the patient to do again.
+  function prefill() {
+    fetch('/api/book?booking=' + bookingId + '&k=' + resignKey, { cache: 'no-store' }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); }).then(function (res) {
+      var note = document.createElement('p'); note.className = 'c-prefill';
+      if (!res.ok || res.b.service !== service.id) {
+        note.textContent = (res.b && res.b.error) || 'This link is no longer valid. Please call (353) 465-0532.';
+        form.insertBefore(note, form.firstChild); return;
+      }
+      if (res.b.drip) drip = res.b.drip;
+      var f = res.b.form || {};
+      Object.keys(f).forEach(function (k) {
+        var v = f[k], els = form.querySelectorAll('[name="' + k + '"]');
+        Array.prototype.forEach.call(els, function (el) {
+          if (el.type === 'checkbox') el.checked = Array.isArray(v) && v.indexOf(el.value) !== -1;
+          else if (el.type === 'radio') el.checked = el.value === v;
+          else if (typeof v === 'string') el.value = v;
+        });
+      });
+      Array.prototype.forEach.call(form.querySelectorAll('input[name="care"]:checked, #f-name'), function (el) {
+        el.dispatchEvent(new Event(el.type === 'radio' ? 'change' : 'input', { bubbles: true }));
+      });
+      Array.prototype.forEach.call(form.querySelectorAll('[name="care_detail"]'), function (el) { if (typeof f.care_detail === 'string') el.value = f.care_detail; });
+      note.textContent = 'We filled in the answers from your earlier form. Please check them, initial each section, and sign at the bottom.';
+      form.insertBefore(note, form.firstChild);
+      contraFlag(); update();
+    }).catch(function () {});
+  }
 
   // ---------- Validation and submit ----------
   var submitting = false;
@@ -362,7 +393,7 @@
     signedPdf().then(function (pdf) {
       return fetch('/api/book', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: bookingId, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, backup: backupHtml(), signature: signatureImage(), website: form.website.value })
+        body: JSON.stringify({ bookingId: bookingId, resignKey: resignKey, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, backup: backupHtml(), signature: signatureImage(), website: form.website.value })
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
     }).then(function (res) {
       finish();
