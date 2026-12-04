@@ -66,7 +66,15 @@ export async function createChatBooking({ service, date, time, name, phone, emai
   return record;
 }
 
-export async function createRecord({ slot, service, screening, form, pdfBase64, meta, bookingId }) {
+// Saves the signed record's HTML copy next to its PDF. A missing or odd copy never blocks a booking.
+async function saveBackup(pdfPath, html) {
+  const s = String(html || '');
+  if (!/^<!doctype html>/i.test(s) || s.length > 2_000_000) return null;
+  const path = pdfPath.replace(/\.pdf$/, '.html');
+  try { await storage().write(path, s, 'text/html'); return path; } catch (e) { console.error('Backup copy failed:', e.message); return null; }
+}
+
+export async function createRecord({ slot, service, screening, form, pdfBase64, backupHtml, meta, bookingId }) {
   const s = storage();
   const f = form || {};
   if (!SERVICES[service]) throw httpError(400, 'Please choose a service.');
@@ -82,7 +90,7 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
     const r = found.record, stamp = new Date().toISOString();
     const pdfPath = `consents/${r.slot.date}_${clean(f.name, 80).replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client'}_${service}_${r.id}.pdf`;
     await s.write(pdfPath, pdf, 'application/pdf');
-    r.pdf = pdfPath; r.consent = 'signed';
+    r.pdf = pdfPath; r.consent = 'signed'; r.backup = await saveBackup(pdfPath, backupHtml);
     r.patient = { ...r.patient, name: clean(f.name, 200), email: clean(f.email, 200), phone: clean(f.phone, 50), dob: clean(f.dob, 20) };
     r.flags = [...(f.contra || []), ...(f.rx || []), ...(f.dx || [])].filter((c) => !NONE.test(c));
     r.screening = (Array.isArray(screening) ? screening : []).slice(0, 6).map((g) => ({ title: clean(g?.title, 300), selected: (g?.selected || []).map((x) => clean(x, 200)) }));
@@ -124,6 +132,7 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
   const file = `bookings/${key || 'consent-' + now.slice(0, 10)}__${id}.json`;
   try {
     await s.write(record.pdf, pdf, 'application/pdf');
+    record.backup = await saveBackup(record.pdf, backupHtml);
     await s.write(file, JSON.stringify(record, null, 2), 'application/json');
   } catch (e) {
     if (key) await s.remove(`slots/${key}`).catch(() => {});

@@ -10,6 +10,15 @@ export default async function handler(req, res) {
   try {
     const found = await getRecord(String(query(req).id || ''));
     if (!found) return send(res, 404, { error: 'Consent form not found.' });
+    if (query(req).kind === 'backup') {
+      const html = found.record.backup ? await storage().read(found.record.backup) : null;
+      if (!html) return send(res, 404, { error: 'No backup copy for this form.' });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('Content-Security-Policy', "sandbox allow-modals; default-src 'none'; img-src data: https:; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com");
+      return res.end(html);
+    }
     const pdf = found.record.pdf ? await storage().read(found.record.pdf) : null;
     if (!pdf) return send(res, 404, { error: 'Consent form file not found.' });
     const name = found.record.patient.name.replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client';

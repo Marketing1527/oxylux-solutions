@@ -318,7 +318,8 @@
     return {
       margin: [12, 12, 14, 12], filename: fileName(),
       image: { type: 'jpeg', quality: 0.9 },
-      html2canvas: { scale: 1.8, useCORS: true, backgroundColor: '#ffffff' },
+      // scrollX/Y 0: without them html2canvas captures an empty area when the page is scrolled down (blank PDFs).
+      html2canvas: { scale: 1.8, useCORS: true, backgroundColor: '#ffffff', scrollX: 0, scrollY: 0 },
       jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' },
       pagebreak: { mode: ['css', 'legacy'] }
     };
@@ -358,10 +359,10 @@
     submitting = true; btn.disabled = true; btn.textContent = 'Submitting your signed form…';
     var finish = function () { submitting = false; btn.disabled = false; btn.textContent = label; };
     if (!window.html2pdf) { finish(); err.hidden = false; err.textContent = 'The page did not finish loading. Check your connection and try again.'; return; }
-    window.html2pdf().set(pdfOptions()).from($('record').firstElementChild).outputPdf('datauristring').then(function (pdf) {
+    signedPdf().then(function (pdf) {
       return fetch('/api/book', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bookingId: bookingId, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, website: form.website.value })
+        body: JSON.stringify({ bookingId: bookingId, slot: bookingMode ? slot : null, service: service.id, screening: screening(), form: formData(), pdf: pdf, backup: backupHtml(), website: form.website.value })
       }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; }); });
     }).then(function (res) {
       finish();
@@ -374,8 +375,9 @@
       if (!bookingMode) return showDone(false);
       err.hidden = false;
       err.textContent = (res.body && res.body.error) || 'We could not complete your booking. Please try again or call (353) 465-0532.';
-    }).catch(function () {
+    }).catch(function (e) {
       finish();
+      if (e && e.blank) { err.hidden = false; err.textContent = 'We could not create your signed form. Please press submit again. If it keeps happening, call (353) 465-0532.'; return; }
       if (!bookingMode) return showDone(false);
       err.hidden = false; err.textContent = 'We could not reach OxyLux. Check your connection and try again, or call (353) 465-0532.';
     });
@@ -424,6 +426,32 @@
       '<div><div><b>' + fmtDate(f.sig_date.value) + '</b></div><div>Date</div></div></div>' +
       '<p class="meta">Electronic signature recorded ' + esc(signedAt.toLocaleString('en-US')) + '. The signer agreed that their electronic signature is the legal equivalent of their handwritten signature.</p>' +
       '</div>';
+  }
+
+  // Builds the signed PDF and refuses to return one with no visible text, so a blank form is never saved or emailed.
+  function hasInk(canvas) {
+    var d = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data, dark = 0, n = 0;
+    for (var i = 0; i < d.length; i += 4 * 97) { n++; if (d[i] < 150 && d[i + 1] < 150) dark++; }
+    return dark / n > 0.002;
+  }
+  function signedPdf(retried) {
+    var worker = window.html2pdf().set(pdfOptions()).from($('record').firstElementChild);
+    return worker.toCanvas().get('canvas').then(function (canvas) {
+      if (hasInk(canvas)) return worker.outputPdf('datauristring');
+      if (!retried) { window.scrollTo({ top: 0, behavior: 'instant' }); return signedPdf(true); }
+      throw { blank: true };
+    });
+  }
+  // A self-contained copy of the signed record (answers, initials and the drawn signature), saved next to the PDF.
+  function backupHtml() {
+    var css = Array.prototype.map.call(document.styleSheets, function (s) {
+      try { return Array.prototype.filter.call(s.cssRules, function (r) { return /^(\.rec\b|:root)/.test(r.cssText); }).map(function (r) { return r.cssText; }).join('\n'); }
+      catch (e) { return ''; }
+    }).join('\n');
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(service.formTitle) + ' - ' + esc(form.name.value.trim()) + '</title>' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@300;400;500&display=swap">' +
+      '<style>' + css + '\nbody{margin:0;background:#f3eee6}.rec{max-width:760px;margin:24px auto}@media print{body{background:#fff}.rec{margin:0;padding:0}}</style></head><body>' +
+      $('record').innerHTML.replace(/src="\/assets\//g, 'src="' + location.origin + '/assets/') + '</body></html>';
   }
 
   function fileName() {
