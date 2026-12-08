@@ -12,7 +12,7 @@ export async function takenSlots() {
   return new Set(files.map((f) => f.slice('slots/'.length)));
 }
 
-// A time is taken when the same service is booked at it or at any overlapping start time (5:00 and 6:00 PM overlap).
+// A time is taken when the same service is booked at it or at any overlapping start time (within 90 minutes).
 // Bookings made before services existed have no suffix and were all HBOT.
 export function isTaken(taken, date, time, service) {
   return overlapping(date, time).some((t) => taken.has(serviceSlotKey(date, t, service)) || (service === 'hbot' && taken.has(slotKey(date, t))));
