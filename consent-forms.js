@@ -314,5 +314,16 @@
   };
 
   window.OXY_DRIPS = { postop: 'Healing Post-Op IV Kit', immunity: 'Immunity IV Kit', recovery: 'Recovery and Performance IV Kit', timeless: 'Timeless IV Kit', brainstorm: 'Brainstorm IV Kit', nad: 'NAD+ Low Concentration' };
+  // Cancellation policy: the last initialed section on every form.
+  var cancellation = { id: 'i_cancel', title: 'Cancellation and no-show policy', paras: [
+    'To respect everyone’s time and keep appointments available, OxyLux Solutions has the following policy:',
+    '&bull; Cancellations or rescheduling must be made at least <strong>24 hours</strong> before my appointment.',
+    '&bull; If I cancel or reschedule less than 24 hours before my appointment, a <strong>$50 fee</strong> will be charged.',
+    '&bull; If I do not show up for my appointment without prior notice, a <strong>$50 fee</strong> will be charged.',
+    '&bull; Exceptions are considered only for emergencies, and I will tell OxyLux as soon as possible.',
+    'To cancel or reschedule, I will call (353) 465-0532. I have read and agree to this policy, and I agree to pay these fees when they apply.'
+  ] };
+  [hbot, iv, postsurgical, peptide, weight, venus, prp, botox].forEach(function (s) { s.acks.push(cancellation); });
+
   window.OXY_SERVICES = [hbot, iv, postsurgical, peptide, weight, venus, prp, botox];
 })();

@@ -10,6 +10,7 @@ Clinic in Miami Lakes, Florida, open since Monday, November 2, 2026. Slogan: Per
 Address: 14361 Commerce Way, Suite 201, Miami Lakes, FL 33016.
 Phone: (353) 465-0532. Email: frontdesk@oxyluxsolutions.com.
 Hours: every day, Monday to Sunday, 8 AM to 6 PM Eastern. Appointments can start every 30 minutes, from 8 AM to 6 PM.
+Cancellation policy (patients agree to it on their consent form): cancel or reschedule at least 24 hours ahead by calling (353) 465-0532. Cancelling or rescheduling with less than 24 hours notice costs $50, and a no-show without notice costs $50. Exceptions only for emergencies, communicated as soon as possible.
 Languages: English and Spanish.
 Website: https://www.oxyluxsolutions.com
 Founder and Medical Director: Dr. Fermin Morales, MD, FACS, a board-certified surgeon with more than four decades in medicine, a Fellow of the American College of Surgeons, and a former Assistant Professor of Surgery at Penn State and FIU. All treatments at OxyLux are supervised by a board-certified surgeon; you can say so.
