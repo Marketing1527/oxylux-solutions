@@ -220,7 +220,7 @@
     return fetch('/api/availability?days=42').then(function (r) { if (!r.ok) throw r; return r.json(); }).then(function (data) {
       // Hide today once its remaining times have passed
       dayData = data.days.filter(function (d, i) { return i > 0 || d.times.some(timeOpen); });
-      $('slots-msg').textContent = dayData.some(function (d) { return d.times.some(timeOpen); }) ? '' : 'No times are open right now. Please call (353) 465-0532.';
+      $('slots-msg').textContent = dayData.some(function (d) { return d.times.some(timeOpen); }) ? '' : 'No times are open right now. Please call (305) 357-6594.';
       if (!keepSlot) slot = null;
       var firstOpen = dayData.findIndex(function (d) { return d.times.some(timeOpen); });
       dayStart = Math.max(0, Math.floor(Math.max(firstOpen, 0) / DAYS_SHOWN) * DAYS_SHOWN);
@@ -228,7 +228,7 @@
       if (slot) selectDay(slot.date);
       else if (firstOpen >= 0) selectDay(dayData[firstOpen].date);
     }).catch(function () {
-      $('slots-msg').textContent = 'Online booking is not available right now. Please call (353) 465-0532 to book.';
+      $('slots-msg').textContent = 'Online booking is not available right now. Please call (305) 357-6594 to book.';
     });
   }
   function openServices() {
@@ -304,7 +304,7 @@
     fetch('/api/book?booking=' + bookingId + '&k=' + resignKey, { cache: 'no-store' }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, b: b }; }); }).then(function (res) {
       var note = document.createElement('p'); note.className = 'c-prefill';
       if (!res.ok || res.b.service !== service.id) {
-        note.textContent = (res.b && res.b.error) || 'This link is no longer valid. Please call (353) 465-0532.';
+        note.textContent = (res.b && res.b.error) || 'This link is no longer valid. Please call (305) 357-6594.';
         form.insertBefore(note, form.firstChild); return;
       }
       if (res.b.drip) drip = res.b.drip;
@@ -405,12 +405,12 @@
       }
       if (!bookingMode) return showDone(false);
       err.hidden = false;
-      err.textContent = (res.body && res.body.error) || 'We could not complete your booking. Please try again or call (353) 465-0532.';
+      err.textContent = (res.body && res.body.error) || 'We could not complete your booking. Please try again or call (305) 357-6594.';
     }).catch(function (e) {
       finish();
-      if (e && e.blank) { err.hidden = false; err.textContent = 'We could not create your signed form. Please press submit again. If it keeps happening, call (353) 465-0532.'; return; }
+      if (e && e.blank) { err.hidden = false; err.textContent = 'We could not create your signed form. Please press submit again. If it keeps happening, call (305) 357-6594.'; return; }
       if (!bookingMode) return showDone(false);
-      err.hidden = false; err.textContent = 'We could not reach OxyLux. Check your connection and try again, or call (353) 465-0532.';
+      err.hidden = false; err.textContent = 'We could not reach OxyLux. Check your connection and try again, or call (305) 357-6594.';
     });
   });
 
@@ -512,7 +512,7 @@
       'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
       'DTSTART;TZID=America/New_York:' + start, 'DTEND;TZID=America/New_York:' + end,
       'SUMMARY:' + serviceLabel() + ' at OxyLux Solutions', 'LOCATION:14361 Commerce Way\\, Suite 201\\, Hialeah\\, FL 33016',
-      'DESCRIPTION:Please arrive 15 minutes early. Questions? Call (353) 465-0532.', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+      'DESCRIPTION:Please arrive 15 minutes early. Questions? Call (305) 357-6594.', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
     var a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
     a.download = 'OxyLux-appointment.ics'; document.body.appendChild(a); a.click(); a.remove();

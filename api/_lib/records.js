@@ -104,7 +104,7 @@ export async function startResign(id, by) {
 const NO_PREFILL = /^(i_|sig_|esign$|date$|website$)/;
 export async function resignPrefill(id, key) {
   const found = await getRecord(String(id || ''));
-  if (!found || found.record.consent !== 'pending' || !keyOk(found.record, key)) throw httpError(404, 'This link is no longer valid. Please call (353) 465-0532.');
+  if (!found || found.record.consent !== 'pending' || !keyOk(found.record, key)) throw httpError(404, 'This link is no longer valid. Please call (305) 357-6594.');
   const r = found.record;
   const form = Object.fromEntries(Object.entries(r.form || {}).filter(([k]) => !NO_PREFILL.test(k)));
   return { service: r.service, form, drip: r.form?.drip || '' };
@@ -122,7 +122,7 @@ export async function createRecord({ slot, service, screening, form, pdfBase64, 
   // Signing from the private link on a chat booking: attach to that booking.
   if (bookingId) {
     const found = await getRecord(String(bookingId));
-    if (!found || found.record.consent !== 'pending' || found.record.service !== service || (found.record.resign && !keyOk(found.record, resignKey))) throw httpError(400, 'This consent link is no longer valid. Please call (353) 465-0532.');
+    if (!found || found.record.consent !== 'pending' || found.record.service !== service || (found.record.resign && !keyOk(found.record, resignKey))) throw httpError(400, 'This consent link is no longer valid. Please call (305) 357-6594.');
     const r = found.record, stamp = new Date().toISOString();
     if (r.pdf && r.resign) r.previousPdfs = [...(r.previousPdfs || []), r.pdf];
     const pdfPath = `consents/${r.slot?.date || stamp.slice(0, 10)}_${clean(f.name, 80).replace(/[^A-Za-z -]/g, '').trim().replace(/\s+/g, '-') || 'Client'}_${service}_${r.id}${r.resign ? '_resigned-' + stamp.slice(0, 10) : ''}.pdf`;

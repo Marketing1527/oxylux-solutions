@@ -321,7 +321,7 @@
     '&bull; If I cancel or reschedule less than 24 hours before my appointment, a <strong>$50 fee</strong> will be charged.',
     '&bull; If I do not show up for my appointment without prior notice, a <strong>$50 fee</strong> will be charged.',
     '&bull; Exceptions are considered only for emergencies, and I will tell OxyLux as soon as possible.',
-    'To cancel or reschedule, I will call (353) 465-0532. I have read and agree to this policy, and I agree to pay these fees when they apply.'
+    'To cancel or reschedule, I will call (305) 357-6594. I have read and agree to this policy, and I agree to pay these fees when they apply.'
   ] };
   [hbot, iv, postsurgical, peptide, weight, venus, prp, botox].forEach(function (s) { s.acks.push(cancellation); });
 
